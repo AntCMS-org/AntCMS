@@ -18,7 +18,7 @@ class Controller extends AbstractPlugin
     public function __construct()
     {
         Flight::route("GET /sitemap.xml", function (): void {
-            $protocol = Config::get('forceHttps') ? 'https' : Flight::request()->scheme;
+            $protocol = Config::schemeFor(Flight::request()->scheme);
             $pages = Pages::getPages();
 
             if (extension_loaded('dom')) {

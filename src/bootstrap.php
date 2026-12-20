@@ -35,7 +35,6 @@ set_exception_handler(function (Throwable $throwable): void {
 const PATH_ROOT = __DIR__;
 const PATH_CACHE = __DIR__ . DIRECTORY_SEPARATOR . 'Cache';
 const PATH_CONFIG = __DIR__ . DIRECTORY_SEPARATOR . 'Config' . DIRECTORY_SEPARATOR . 'Config.yaml';
-const PATH_USERS = __DIR__ . DIRECTORY_SEPARATOR . 'Config' . DIRECTORY_SEPARATOR . 'Users.yaml';
 const PATH_CONTENT = __DIR__ . DIRECTORY_SEPARATOR . 'Content';
 const PATH_THEMES = __DIR__ . DIRECTORY_SEPARATOR . 'Themes';
 const PATH_PLUGINS = __DIR__ . DIRECTORY_SEPARATOR . 'Plugins';
@@ -55,19 +54,19 @@ if (!file_exists(PATH_CONFIG)) {
     Config::generateConfig();
 }
 
-// Define config-related constants
-$config = Config::get();
-define('COMPRESS_TEXT_ASSETS', $config['performance']['compressTextAssets']);
-define('COMPRESS_OUTPUT', $config['performance']['doOutputCompression']);
-define('COMPRESS_IMAGES', $config['performance']['compressImageAssets']);
-define('BASE_URL', $config['baseUrl']);
-define('DEBUG_LEVEL', $config['debugLevel']);
-define('CURRENT_THEME', $config['activeTheme']);
-define('PATH_CURRENT_THEME', PATH_THEMES . DIRECTORY_SEPARATOR . CURRENT_THEME);
-define('IMAGE_QUALITY', $config['performance']['imageQuality'] ?? 85);
+// Define config-related constants, derived by the Config module
+$derived = Config::derivedConstants();
+define('COMPRESS_TEXT_ASSETS', $derived['compressTextAssets']);
+define('COMPRESS_OUTPUT', $derived['doOutputCompression']);
+define('COMPRESS_IMAGES', $derived['compressImageAssets']);
+define('BASE_URL', $derived['baseUrl']);
+define('DEBUG_LEVEL', $derived['debugLevel']);
+define('CURRENT_THEME', $derived['activeTheme']);
+define('PATH_CURRENT_THEME', $derived['pathCurrentTheme']);
+define('IMAGE_QUALITY', $derived['imageQuality']);
 
 // Setup our cache adapter
-Cache::setup($config['performance']['allowedCacheMethods'] ?? ['acpu', 'php_files', 'filesystem']);
+Cache::setup($derived['allowedCacheMethods']);
 
 // Setup our twig environment
-Twig::registerTwig(null, $config['activeTheme']);
+Twig::registerTwig(null, $derived['activeTheme']);

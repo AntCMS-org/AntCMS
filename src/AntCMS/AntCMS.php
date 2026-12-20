@@ -196,6 +196,12 @@ class AntCMS
         if (str_starts_with($path, './assets/')) {
             $path = Path::join(PATH_CURRENT_THEME, 'Assets', substr($path, 8));
         }
+        if (str_starts_with($path, './themes/')) {
+            $themeParts = explode('/', substr($path, 9), 3);
+            if (count($themeParts) === 3 && $themeParts[1] === 'assets') {
+                $path = Path::join(PATH_THEMES, $themeParts[0], 'Assets', $themeParts[2]);
+            }
+        }
 
         if (!Path::isLocal($path) || !Validation::isAssetPathPublic($path)) {
             $this->renderException(403);
@@ -204,28 +210,37 @@ class AntCMS
         if (!$this->filesystem->exists($path)) {
             $this->renderException(404);
         } else {
-            // Needed info for cache handling
-            $key = Tools::getAssetCacheKey($path);
+            $plan = Assets::decide($path);
             $lastMod = filemtime($path);
-            $encoding = Tools::getExpectedEncoding($path);
-            $asset_mime_type = Tools::getContentType($path);
 
             // Send the needed headers for the content encoding
-            Flight::response()->header('Content-Type', $asset_mime_type);
-            if ($encoding !== 'identity') {
-                Flight::response()->header('Content-Encoding', $encoding);
+            Flight::response()->header('Content-Type', $plan['contentType']);
+            if ($plan['encoding'] !== 'identity') {
+                Flight::response()->header('Content-Encoding', $plan['encoding']);
             }
             Flight::response()->header('Vary', 'Accept-Encoding');
             Flight::response()->header('Cache-Control', 'public, max-age=0 must-revalidate');
 
-            // TODO: Asset compression broke Caddy previously, but we've made bugfixes here. Does it work now?
-            if (!str_contains($_SERVER['SERVER_SOFTWARE'] ?? '', 'Caddy')) {
-                Flight::response()->header('Etag', $key);
+            $etagHeader = '"' . $plan['etag'] . '"';
+            if ($plan['sendEtag']) {
+                Flight::response()->header('Etag', $etagHeader);
             }
 
             // Flight's etag implementation is broken as it clears our headers
             $existingEtag = Flight::request()->getHeader('If-None-Match');
-            if ($key === $existingEtag) {
+            $etagMatches = false;
+            if ($existingEtag !== '') {
+                foreach (explode(',', $existingEtag) as $candidate) {
+                    $candidate = trim($candidate);
+                    if (str_starts_with($candidate, 'W/')) {
+                        $candidate = substr($candidate, 2);
+                    }
+                    if ($candidate === $etagHeader || $candidate === '*') {
+                        $etagMatches = true;
+                    }
+                }
+            }
+            if ($etagMatches) {
                 Flight::response()->clearBody();
                 Flight::halt(304);
             }
@@ -234,7 +249,7 @@ class AntCMS
                 Flight::lastModified($lastMod);
             }
 
-            echo Tools::doAssetCompression($path);
+            echo Assets::contents($plan);
         }
     }
 
