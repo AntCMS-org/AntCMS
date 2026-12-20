@@ -19,7 +19,7 @@ class Controller extends AbstractPlugin
     public function __construct()
     {
         Flight::route("GET /robots.txt", function (): void {
-            $protocol = Config::get('forceHttps') ? 'https' : Flight::request()->scheme;
+            $protocol = Config::schemeFor(Flight::request()->scheme);
             echo 'User-agent: *' . PHP_EOL;
 
             $additions = PluginController::getRobotsTxtEntries();

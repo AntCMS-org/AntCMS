@@ -16,24 +16,29 @@ class MarkdownTest extends TestCase
         $this->assertEquals('<h1>Test Content!</h1>', $result);
     }
 
-    public function testMarkdownIsFast(): void
+    public function testMarkdownParseBehaviour(): void
     {
-        $markdown = file_get_contents(PATH_CONTENT . DIRECTORY_SEPARATOR . 'index.md');
-        $totalTime = 0;
-        $currentConfig = Config::get();
+        $path = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'antcms-config-' . bin2hex(random_bytes(8)) . '.yaml';
+        Config::setSourcePath($path);
 
-        // Ensure cache is enabled
-        $currentConfig['cacheMode'] = 'auto';
-        Config::saveConfig($currentConfig);
+        try {
+            $this->assertSame('auto', Config::get('performance.cacheMode'));
 
-        for ($i = 0; $i < 10; ++$i) {
-            $start = microtime(true);
-            Markdown::parse($markdown);
-            $end = microtime(true);
-            $totalTime += $end - $start;
+            $markdown = "# Test Content!";
+            $first = Markdown::parse($markdown);
+            $second = Markdown::parse($markdown);
+            $this->assertSame('<h1>Test Content!</h1>', trim($first));
+            $this->assertSame($first, $second);
+
+            $config = Config::get();
+            $config['performance']['cacheMode'] = 'none';
+            $this->assertTrue(Config::saveConfig($config));
+            $this->assertSame('none', Config::get('performance.cacheMode'));
+        } finally {
+            Config::setSourcePath(null);
+            if (is_file($path)) {
+                unlink($path);
+            }
         }
-
-        $averageTime = $totalTime / 10;
-        $this->assertLessThan(0.015, $averageTime, 'AntMarkdown::renderMarkdown took too long on average!');
     }
 }

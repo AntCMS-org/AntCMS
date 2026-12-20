@@ -107,6 +107,7 @@ class Cache
     public static function createCacheKeyFile(string $filePath, string $salt = 'cache'): string
     {
         $differentiator = filemtime($filePath) ?: hash_file('crc32', $filePath);
-        return hash('crc32', $filePath . ".{$differentiator}") . $salt;
+        $size = filesize($filePath) ?: 0;
+        return hash('crc32', $filePath . ".{$differentiator}.{$size}") . $salt;
     }
 }
